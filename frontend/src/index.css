@@ -1,0 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-background: #001018;
+  --color-cardBg: rgba(0, 28, 39, 0.45);
+  --color-cardBorder: rgba(76, 124, 144, 0.2);
+  --color-brandCyan: #00d9fd;
+  --color-brandPurple: #83aaff;
+  --color-brandAmber: #F59E0B;
+  --color-brandRed: #ff716c;
+}
+
+body {
+  background-color: var(--color-background);
+  color: #c5ebff;
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Glassmorphism Styles */
+.glass-panel {
+  background: rgba(0, 28, 39, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(76, 124, 144, 0.2);
+}
+
+.glass-panel-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-panel-hover:hover {
+  background: rgba(0, 35, 47, 0.6);
+  border-color: rgba(76, 124, 144, 0.35);
+  box-shadow: 0 10px 30px -10px rgba(0, 217, 253, 0.2);
+  transform: translateY(-2px);
+}
+
+/* Glowing Neon Elements */
+.glow-cyan {
+  text-shadow: 0 0 15px rgba(0, 217, 253, 0.6);
+}
+
+.glow-purple {
+  text-shadow: 0 0 15px rgba(131, 170, 255, 0.6);
+}
+
+.glow-amber {
+  text-shadow: 0 0 15px rgba(245, 158, 11, 0.6);
+}
+
+.glow-red {
+  text-shadow: 0 0 15px rgba(255, 113, 108, 0.6);
+}
+
+/* Border Glows */
+.border-glow-cyan {
+  box-shadow: inset 0 0 15px rgba(0, 217, 253, 0.15), 0 0 15px rgba(0, 217, 253, 0.1);
+  border-color: rgba(0, 217, 253, 0.3);
+}
+
+.border-glow-purple {
+  box-shadow: inset 0 0 15px rgba(131, 170, 255, 0.15), 0 0 15px rgba(131, 170, 255, 0.1);
+  border-color: rgba(131, 170, 255, 0.3);
+}
+
+.border-glow-red {
+  box-shadow: inset 0 0 15px rgba(255, 113, 108, 0.15), 0 0 15px rgba(255, 113, 108, 0.1);
+  border-color: rgba(255, 113, 108, 0.3);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(8, 11, 17, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Cyber grid background layer */
+.cyber-grid {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+}
+
+/* Background gradient blobs */
+.gradient-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  z-index: 0;
+  opacity: 0.15;
+  pointer-events: none;
+}

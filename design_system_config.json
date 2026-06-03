@@ -1,0 +1,77 @@
+{
+  "name": "assets/13787670512704015523",
+  "displayName": "Cyan Modern",
+  "theme": {
+    "colorMode": "DARK",
+    "font": "INTER",
+    "roundness": "ROUND_EIGHT",
+    "customColor": "#06b6d4",
+    "headlineFont": "INTER",
+    "bodyFont": "INTER",
+    "labelFont": "PUBLIC_SANS",
+    "colors": {
+      "background": "#001018",
+      "surface": "#001018",
+      "surfaceContainerLowest": "#000000",
+      "surfaceContainerLow": "#00161f",
+      "surfaceContainer": "#001c27",
+      "surfaceContainerHigh": "#00232f",
+      "surfaceContainerHighest": "#002a38",
+      "onSurface": "#c5ebff",
+      "onSurfaceVariant": "#83b2c8",
+      "outline": "#4c7c90",
+      "outlineVariant": "#1a4d61",
+      "primary": "#75e3ff",
+      "primaryContainer": "#00d9fd",
+      "onPrimary": "#00515f",
+      "secondary": "#00cbff",
+      "tertiary": "#83aaff",
+      "error": "#ff716c",
+      "onBackground": "#c5ebff"
+    },
+    "typography": {
+      "headline-lg": {
+        "fontFamily": "Inter",
+        "fontSize": "32px",
+        "fontWeight": "700",
+        "lineHeight": "40px"
+      },
+      "headline-md": {
+        "fontFamily": "Inter",
+        "fontSize": "24px",
+        "fontWeight": "600",
+        "lineHeight": "32px"
+      },
+      "body-md": {
+        "fontFamily": "Inter",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "lineHeight": "24px"
+      },
+      "label-md": {
+        "fontFamily": "Public Sans",
+        "fontSize": "14px",
+        "fontWeight": "500",
+        "lineHeight": "20px",
+        "letterSpacing": "0.02em"
+      }
+    },
+    "rounded": {
+      "sm": "0.25rem",
+      "DEFAULT": "0.5rem",
+      "md": "0.75rem",
+      "lg": "1rem",
+      "xl": "1.5rem",
+      "full": "9999px"
+    },
+    "spacing": {
+      "base": "8px",
+      "xs": "4px",
+      "sm": "8px",
+      "md": "16px",
+      "lg": "24px",
+      "xl": "32px",
+      "gutter": "16px"
+    }
+  }
+}
