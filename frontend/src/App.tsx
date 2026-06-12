@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Activity, ShieldAlert, Cpu, GitPullRequest, GitMerge, Network, MessageSquare, Database, LogOut, Lock, User,
   RefreshCw, AlertTriangle, AlertCircle, Play, TrendingUp, DollarSign, Calendar, Server,
-  Users, ArrowRight, CornerDownRight, Check
+  Users, ArrowRight, CornerDownRight, Check, ChevronDown, ArrowUp, ArrowDown
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip
@@ -45,6 +45,118 @@ export default function App() {
   const [loginError, setLoginError] = useState<string>("");
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+
+  // ============================================================
+  // SCROLL MANAGEMENT STATE
+  // ============================================================
+  // Tracks whether the user has intentionally scrolled UP to read history.
+  // When true, auto-scroll is suppressed so we don't yank them away.
+  const userScrolledUpRef = useRef<boolean>(false);
+  // Tracks the previous chatMessages length to detect new user submissions.
+  const prevMessageCountRef = useRef<number>(chatMessages.length);
+  // Whether a brand-new user query was just submitted (always scroll for this).
+  const shouldForceScrollRef = useRef<boolean>(false);
+  // Floating button visibility
+  const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
+
+  /** Utility: is the container scrolled near the bottom? (within 80px threshold) */
+  const isNearBottom = useCallback((): boolean => {
+    const el = chatContainerRef.current;
+    if (!el) return true;
+    const threshold = 80;
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
+  }, []);
+
+  /** Programmatic smooth-scroll to bottom */
+  const scrollToBottom = useCallback(() => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    // Reset the "scrolled up" flag since we are now at the bottom
+    userScrolledUpRef.current = false;
+    setShowScrollButton(false);
+  }, []);
+
+  /** Programmatic smooth-scroll to top */
+  const scrollToTop = useCallback(() => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: 0, behavior: "smooth" });
+    userScrolledUpRef.current = true;
+    setShowScrollButton(true);
+  }, []);
+
+  /**
+   * onScroll handler for the chat container.
+   * Detects manual scroll direction to set/clear the "user scrolled up" flag.
+   */
+  const handleChatScroll = useCallback(() => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+    const nearBottom = isNearBottom();
+    if (nearBottom) {
+      // User scrolled back to (or near) the bottom — clear the override
+      userScrolledUpRef.current = false;
+      setShowScrollButton(false);
+    } else {
+      // User is reading history — set the override so auto-scroll is suppressed
+      userScrolledUpRef.current = true;
+      setShowScrollButton(true);
+    }
+  }, [isNearBottom]);
+
+  // ============================================================
+  // AUTO-SCROLL EFFECT — fires when messages or loading state change
+  // ============================================================
+  useEffect(() => {
+    // Case 1: A forced scroll was requested (user submitted a new query)
+    if (shouldForceScrollRef.current) {
+      shouldForceScrollRef.current = false;
+      userScrolledUpRef.current = false;
+      // Small delay to let DOM render the new message bubble
+      const timer = setTimeout(scrollToBottom, 50);
+      return () => clearTimeout(timer);
+    }
+
+    // Case 2: The user has scrolled up to read history — do NOT auto-scroll
+    if (userScrolledUpRef.current) {
+      return;
+    }
+
+    // Case 3: User is near the bottom — auto-scroll to show new content
+    const timer = setTimeout(() => {
+      if (isNearBottom() || !userScrolledUpRef.current) {
+        scrollToBottom();
+      }
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [chatMessages, chatLoading, scrollToBottom, isNearBottom]);
+
+  // ============================================================
+  // RESIZE OBSERVER — handles dynamic height changes (text wrap, images, etc.)
+  // ============================================================
+  useEffect(() => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+
+    const observer = new ResizeObserver(() => {
+      // Only auto-scroll on resize if user hasn't scrolled up
+      if (!userScrolledUpRef.current) {
+        scrollToBottom();
+      }
+    });
+
+    // Observe each child (message bubble) for size changes
+    Array.from(el.children).forEach((child) => observer.observe(child));
+
+    return () => observer.disconnect();
+  }, [chatMessages, scrollToBottom]);
+
+  // Update prev message count ref
+  useEffect(() => {
+    prevMessageCountRef.current = chatMessages.length;
+  }, [chatMessages]);
 
   // Auto-login check
   useEffect(() => {
@@ -64,12 +176,6 @@ export default function App() {
     }
     checkAuth();
   }, []);
-
-  useEffect(() => {
-    if (chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [chatMessages]);
 
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -181,6 +287,11 @@ export default function App() {
     e.preventDefault();
     if (!queryInput.trim()) return;
 
+    // User submitted a new query — always force-scroll to bottom
+    shouldForceScrollRef.current = true;
+    userScrolledUpRef.current = false;
+    setShowScrollButton(false);
+
     const userMsg = queryInput;
     setChatMessages(prev => [...prev, { role: "user", content: userMsg }]);
     setQueryInput("");
@@ -188,8 +299,11 @@ export default function App() {
 
     try {
       const response = await api.askCopilot(userMsg);
+      // Force scroll again when the answer arrives
+      shouldForceScrollRef.current = true;
       setChatMessages(prev => [...prev, { role: "assistant", content: response.reply, thought: response.thought }]);
     } catch (err) {
+      shouldForceScrollRef.current = true;
       setChatMessages(prev => [...prev, { role: "assistant", content: "Error communicating with AI Copilot. Please verify backend is running." }]);
     } finally {
       setChatLoading(false);
@@ -447,7 +561,7 @@ export default function App() {
 
   // Dashboard layout
   return (
-    <div className="min-h-screen bg-background flex text-slate-100 cyber-grid relative overflow-hidden">
+    <div className="h-screen bg-background flex text-slate-100 cyber-grid relative overflow-hidden">
       {/* Background glowing meshes */}
       <div className="gradient-blob bg-brandCyan w-[600px] h-[600px] -top-100 -left-100 opacity-5" />
       <div className="gradient-blob bg-brandPurple w-[700px] h-[700px] -bottom-100 -right-100 opacity-5" />
@@ -567,7 +681,9 @@ export default function App() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col relative z-10 overflow-y-auto">
+      <main className={`flex-1 flex flex-col relative z-10 ${
+        ["copilot", "graph", "healing"].includes(activeTab) ? "overflow-hidden" : "overflow-y-auto"
+      }`}>
         {/* Top Header Controls bar */}
         <header className="h-16 border-b border-white/5 bg-[#0A0D16]/80 flex items-center justify-between px-8 backdrop-blur-md sticky top-0 z-30">
           <div>
@@ -607,7 +723,9 @@ export default function App() {
         </header>
 
         {/* Dashboard Tabs Rendering */}
-        <div className="p-8 flex-1">
+        <div className={`p-8 flex-1 ${
+          ["copilot", "graph", "healing"].includes(activeTab) ? "flex flex-col overflow-hidden" : ""
+        }`}>
           {/* ==========================================
               TAB 1: COMMAND CENTER
              ========================================== */}
@@ -925,16 +1043,16 @@ export default function App() {
               TAB 3: SELF-HEALING PRs
              ========================================== */}
           {activeTab === "healing" && (
-            <div className="grid grid-cols-3 gap-8">
+            <div className="grid grid-cols-3 gap-8 flex-1 min-h-0">
               {/* Sidebar List of Actions */}
-              <div className="space-y-6">
-                <div className="glass-panel p-6 rounded-xl">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 mb-4 flex items-center gap-2">
+              <div className="space-y-6 overflow-y-auto pr-1 flex flex-col">
+                <div className="glass-panel p-6 rounded-xl flex-1 flex flex-col min-h-0">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 mb-4 flex items-center gap-2 shrink-0">
                     <GitPullRequest className="w-4 h-4 text-brandCyan" />
                     <span>Autonomous Code Remediation</span>
                   </h3>
                   
-                  <div className="space-y-3">
+                  <div className="space-y-3 overflow-y-auto flex-1 pr-1">
                     {prs.map((pr) => (
                       <button
                         key={pr.id}
@@ -968,7 +1086,7 @@ export default function App() {
                 </div>
 
                 {/* Simulated Webhook Spikes trigger panel */}
-                <div className="glass-panel p-6 rounded-xl">
+                <div className="glass-panel p-6 rounded-xl shrink-0">
                   <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 mb-4 flex items-center gap-2">
                     <Play className="w-4 h-4 text-brandPurple" />
                     <span>Drift Simulation Console</span>
@@ -1006,9 +1124,9 @@ export default function App() {
               </div>
 
               {/* Git Diff Side-by-side Panel */}
-              <div className="col-span-2">
+              <div className="col-span-2 h-full flex flex-col min-h-0">
                 {selectedPr ? (
-                  <div className="glass-panel rounded-xl overflow-hidden flex flex-col h-full border border-white/5">
+                  <div className="glass-panel rounded-xl overflow-hidden flex flex-col h-full border border-white/5 min-h-0">
                     {/* Header */}
                     <div className="bg-[#0D121F]/80 p-6 border-b border-white/5 flex justify-between items-start">
                       <div>
@@ -1042,7 +1160,7 @@ export default function App() {
                     </div>
 
                     {/* Diff viewer */}
-                    <div className="p-6 bg-[#090C15] overflow-y-auto max-h-[450px] font-mono text-[11px] leading-relaxed text-slate-300 flex-1">
+                    <div className="p-6 bg-[#090C15] overflow-y-auto font-mono text-[11px] leading-relaxed text-slate-300 flex-1 min-h-0">
                       {selectedPr.patch_diff ? (
                         selectedPr.patch_diff.split("\n").map((line: string, lineIdx: number) => {
                           let bgColor = "text-slate-500";
@@ -1075,10 +1193,10 @@ export default function App() {
               TAB 4: KNOWLEDGE GRAPH
              ========================================== */}
           {activeTab === "graph" && (
-            <div className="grid grid-cols-4 gap-8">
+            <div className="grid grid-cols-4 gap-8 flex-1 min-h-0">
               {/* Visual SVG Panel */}
-              <div className="glass-panel rounded-xl overflow-hidden col-span-3 border border-white/5 flex flex-col h-[500px]">
-                <div className="bg-[#0D121F]/80 p-4 border-b border-white/5 flex justify-between items-center">
+              <div className="glass-panel rounded-xl overflow-hidden col-span-3 border border-white/5 flex flex-col h-full min-h-0">
+                <div className="bg-[#0D121F]/80 p-4 border-b border-white/5 flex justify-between items-center shrink-0">
                   <div className="flex items-center gap-2">
                     <Network className="w-4 h-4 text-brandCyan" />
                     <span className="font-mono text-xs font-bold text-slate-200">Interactive Entity Relationship Canvas</span>
@@ -1091,8 +1209,8 @@ export default function App() {
               </div>
 
               {/* Node Metadata Traversal Panel */}
-              <div className="space-y-6">
-                <div className="glass-panel p-6 rounded-xl border border-white/5 flex flex-col justify-between h-full min-h-[500px]">
+              <div className="space-y-6 flex flex-col h-full min-h-0">
+                <div className="glass-panel p-6 rounded-xl border border-white/5 flex flex-col justify-between h-full min-h-0 overflow-y-auto">
                   {selectedGraphNode ? (
                     <div>
                       <div className="flex items-center gap-2 mb-4 border-b border-white/5 pb-4">
@@ -1202,47 +1320,86 @@ export default function App() {
               TAB 5: AI COPILOT CHAT
              ========================================== */}
           {activeTab === "copilot" && (
-            <div className="glass-panel rounded-xl border border-white/5 flex flex-col h-[520px]">
+            <div className="glass-panel rounded-xl border border-white/5 flex flex-col flex-1 min-h-0">
               {/* Chat Header */}
-              <div className="bg-[#0D121F]/80 p-4 border-b border-white/5 flex items-center gap-3">
-                <MessageSquare className="w-5 h-5 text-brandPurple glow-purple" />
-                <div>
-                  <h4 className="font-mono text-xs font-bold text-slate-200">Cortex Brain RAG Copilot</h4>
-                  <p className="text-[10px] text-slate-500 font-mono">Powered by Graph Engine & Semantic Vector Store fallback</p>
+              <div className="bg-[#0D121F]/80 p-4 border-b border-white/5 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <MessageSquare className="w-5 h-5 text-brandPurple glow-purple" />
+                  <div>
+                    <h4 className="font-mono text-xs font-bold text-slate-200">Cortex Brain RAG Copilot</h4>
+                    <p className="text-[10px] text-slate-500 font-mono">Powered by Graph Engine & Semantic Vector Store fallback</p>
+                  </div>
+                </div>
+                {/* Scroll controls */}
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={scrollToTop}
+                    className="bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/5 rounded-lg px-2.5 py-1.5 text-[10px] font-mono transition-colors flex items-center gap-1 cursor-pointer"
+                    title="Scroll to first message"
+                  >
+                    <ArrowUp className="w-3 h-3" />
+                    <span>Top</span>
+                  </button>
+                  <button
+                    onClick={scrollToBottom}
+                    className="bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/5 rounded-lg px-2.5 py-1.5 text-[10px] font-mono transition-colors flex items-center gap-1 cursor-pointer"
+                    title="Scroll to latest message"
+                  >
+                    <ArrowDown className="w-3 h-3" />
+                    <span>Bottom</span>
+                  </button>
                 </div>
               </div>
 
               {/* Chat message list */}
-              <div className="flex-1 p-6 overflow-y-auto space-y-4">
-                {chatMessages.map((msg, idx) => (
-                  <div key={idx} className={`flex gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-xl rounded-xl p-4 text-xs font-mono leading-relaxed ${
-                      msg.role === "user"
-                        ? "bg-brandCyan/10 border border-brandCyan/20 text-brandCyan rounded-tr-none"
-                        : "bg-white/5 border border-white/5 text-slate-200 rounded-tl-none"
-                    }`}>
-                      {msg.thought && (
-                        <div className="text-[9px] text-brandPurple font-semibold border-b border-white/5 pb-2 mb-2 uppercase tracking-wide">
-                          🧠 {msg.thought}
-                        </div>
-                      )}
-                      <div className="whitespace-pre-line">{msg.content}</div>
+              <div className="relative flex-1 min-h-0">
+                <div
+                  ref={chatContainerRef}
+                  onScroll={handleChatScroll}
+                  className="absolute inset-0 p-6 overflow-y-auto space-y-4 scroll-smooth"
+                  style={{ overscrollBehavior: "contain" }}
+                >
+                  {chatMessages.map((msg, idx) => (
+                    <div key={idx} className={`flex gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                      <div className={`max-w-xl rounded-xl p-4 text-xs font-mono leading-relaxed ${
+                        msg.role === "user"
+                          ? "bg-brandCyan/10 border border-brandCyan/20 text-brandCyan rounded-tr-none"
+                          : "bg-white/5 border border-white/5 text-slate-200 rounded-tl-none"
+                      }`}>
+                        {msg.thought && (
+                          <div className="text-[9px] text-brandPurple font-semibold border-b border-white/5 pb-2 mb-2 uppercase tracking-wide">
+                            🧠 {msg.thought}
+                          </div>
+                        )}
+                        <div className="whitespace-pre-line">{msg.content}</div>
+                      </div>
                     </div>
-                  </div>
-                ))}
-                {chatLoading && (
-                  <div className="flex gap-3 justify-start">
-                    <div className="bg-white/5 border border-white/5 rounded-xl p-4 text-xs font-mono text-slate-400 rounded-tl-none flex items-center gap-2">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-brandPurple" />
-                      <span>Traversing Knowledge Graph...</span>
+                  ))}
+                  {chatLoading && (
+                    <div className="flex gap-3 justify-start">
+                      <div className="bg-white/5 border border-white/5 rounded-xl p-4 text-xs font-mono text-slate-400 rounded-tl-none flex items-center gap-2">
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-brandPurple" />
+                        <span>Traversing Knowledge Graph...</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* Floating scroll-to-bottom indicator */}
+                {showScrollButton && (
+                  <button
+                    onClick={scrollToBottom}
+                    className="absolute bottom-4 right-6 bg-brandPurple/90 hover:bg-brandPurple text-white rounded-full p-2.5 shadow-[0_0_20px_rgba(139,92,246,0.4)] hover:shadow-[0_0_30px_rgba(139,92,246,0.6)] transition-all z-10 animate-bounce cursor-pointer"
+                    title="Scroll to latest message"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
                 )}
-                <div ref={chatEndRef} />
               </div>
 
               {/* Presets and Chat input */}
-              <div className="p-4 border-t border-white/5 bg-[#070A11]/60">
+              <div className="p-4 border-t border-white/5 bg-[#070A11]/60 shrink-0">
                 {/* Presets buttons */}
                 <div className="flex gap-2 mb-3 overflow-x-auto pb-1">
                   <button
